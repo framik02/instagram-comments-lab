@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collaborazioni Instagram</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;700&family=IBM+Plex+Mono:wght@400;500&family=Source+Sans+3:wght@400;600&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<style>
+:root{
+  color-scheme: light;
+  --carta:#F4F6F5; --pannello:#FFFFFF; --inchiostro:#1A1F24; --tenue:#5E666E; --filo:#D5DAD8;
+  --arco:#7F8A90; --sel:#1A1F24;
+  --display:"Archivo Narrow","Arial Narrow",Arial,sans-serif;
+  --testo:"Source Sans 3","Segoe UI",Arial,sans-serif;
+  --mono:"IBM Plex Mono",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--carta);color:var(--inchiostro);font:15px/1.45 var(--testo);margin:0}
+.pagina{display:grid;grid-template-columns:270px 1fr 340px;grid-template-rows:auto 1fr;height:100%;padding-inline:16px;gap:0 16px}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;padding-block:14px 10px;border-bottom:1px solid var(--filo)}
+h1{font:700 22px/1.1 var(--display);letter-spacing:.04em;text-transform:uppercase;margin:0}
+h2{font:700 14px/1.2 var(--display);letter-spacing:.06em;text-transform:uppercase;margin:0 0 8px}
+.sotto,.mono{font:12px/1.4 var(--mono);color:var(--tenue)}
+aside{overflow-y:auto;padding-block:14px;display:flex;flex-direction:column;gap:18px;min-width:0}
+.blocco{background:var(--pannello);border:1px solid var(--filo);border-radius:6px;padding:12px}
+label{display:block;font-size:13px;color:var(--tenue);margin-bottom:6px}
+input[type=date],input[type=search]{width:100%;font:14px var(--testo);padding:5px 6px;border:1px solid var(--filo);border-radius:4px;background:#fff;color:var(--inchiostro)}
+.righe{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.righe>div{min-width:0}
+aside{overflow-x:hidden}
+.bottoni{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+button{font:13px var(--testo);padding:4px 9px;border:1px solid var(--filo);border-radius:4px;background:#fff;color:var(--inchiostro);cursor:pointer}
+button.attivo{background:var(--inchiostro);color:#fff;border-color:var(--inchiostro)}
+.cifre{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cifra b{display:block;font:700 22px/1.1 var(--display)}
+.cifra span{font-size:12px;color:var(--tenue)}
+.leg{display:flex;align-items:center;gap:8px;font-size:13px;margin:3px 0}
+.pallino{width:11px;height:11px;border-radius:50%;flex:none}
+main{position:relative;min-width:0;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.suggerimento{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--filo);border-radius:4px;padding:6px 8px;font-size:13px;display:none;max-width:260px}
+ol.feed{list-style:none;margin:0;padding:0}
+ol.feed li{padding:8px 0;border-top:1px solid var(--filo);font-size:14px}
+ol.feed li:first-child{border-top:0}
+ol.feed a{color:var(--inchiostro)}
+.quando{font:12px var(--mono);color:var(--tenue)}
+.cap{color:var(--tenue);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fuori{font-size:12px;color:var(--tenue)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td{padding:3px 0;border-top:1px solid var(--filo)}
+td.n{text-align:right;font-family:var(--mono)}
+@media (max-width:900px){
+  .pagina{grid-template-columns:1fr;grid-template-rows:auto auto 70vh auto;height:auto}
+  main{height:70vh}
+}
+</style>
+</head>
+<body>
+<div class="pagina">
+  <header>
+    <h1>Collaborazioni Instagram</h1>
+    <div class="sotto" id="aggiornato"></div>
+  </header>
+  <aside>
+    <div class="blocco">
+      <h2>Periodo</h2>
+      <div class="righe">
+        <div><label for="dal">Dal</label><input type="date" id="dal"></div>
+        <div><label for="al">Al</label><input type="date" id="al"></div>
+      </div>
+      <div class="bottoni" id="rapidi">
+        <button data-g="1">Ieri e oggi</button><button data-g="7">7 giorni</button>
+        <button data-g="30">30 giorni</button><button data-g="90">90 giorni</button><button data-g="0">Tutto</button>
+      </div>
+    </div>
+    <div class="blocco cifre">
+      <div class="cifra"><b id="nPost">0</b><span>post in collaborazione</span></div>
+      <div class="cifra"><b id="nCoppie">0</b><span>coppie di account</span></div>
+      <div class="cifra"><b id="nAccount">0</b><span>account coinvolti</span></div>
+      <div class="cifra"><b id="nNuove">0</b><span>coppie mai viste prima del periodo</span></div>
+    </div>
+    <div class="blocco">
+      <h2>Cerca</h2>
+      <input type="search" id="cerca" placeholder="username" list="nomi">
+      <datalist id="nomi"></datalist>
+    </div>
+    <div class="blocco">
+      <h2>Tipologia</h2>
+      <div id="legenda"></div>
+      <div class="leg mono" style="margin-top:8px">Spessore = post pubblicati insieme nel periodo</div>
+    </div>
+  </aside>
+  <main>
+    <canvas id="tela"></canvas>
+    <div class="suggerimento" id="sugg"></div>
+  </main>
+  <aside>
+    <div class="blocco" id="scheda" hidden></div>
+    <div class="blocco">
+      <h2>Ultime collaborazioni</h2>
+      <ol class="feed" id="feed"></ol>
+    </div>
+  </aside>
+</div>
+<script>
+const DATI = /*DATI*/null;
+const COLORI = {"Politico":"#2F6BB3","Partito Politico":"#7FA6D9","Giornalista":"#B8841C","Media tradizionali":"#86468C",
+  "New Media":"#1C8585","Content Creator":"#C2577A","Altro":"#8A949C"};
+const FUORI = "#C9CFCC";
+const nodi = new Map(DATI.nodi.map(n => [n.id, n]));
+const post = DATI.post.map(p => ({...p, d: new Date(p.t)})).sort((a, b) => b.d - a.d);
+const giorno = d => d.toLocaleDateString("sv-SE", {timeZone: "Europe/Rome"});
+const primo = post.length ? post[post.length - 1].d : new Date();
+const ultimo = post.length ? post[0].d : new Date();
+document.getElementById("aggiornato").textContent =
+  "Aggiornato " + (DATI.aggiornato ? new Date(DATI.aggiornato).toLocaleString("it-IT", {timeZone: "Europe/Rome"}) : "mai") +
+  " · " + DATI.nodi.filter(n => n.monitorato).length + " account monitorati";
+
+// Prima comparsa di ogni coppia: serve a segnalare le coppie nuove.
+const coppia = (a, b) => a < b ? a + " " + b : b + " " + a;
+const nascita = new Map();
+for (let i = post.length - 1; i >= 0; i--) {
+  const a = post[i].a;
+  for (let x = 0; x < a.length; x++) for (let y = x + 1; y < a.length; y++) {
+    const k = coppia(a[x], a[y]);
+    if (!nascita.has(k)) nascita.set(k, post[i].d);
+  }
+}
+
+const dal = document.getElementById("dal"), al = document.getElementById("al");
+dal.value = giorno(primo); al.value = giorno(ultimo);
+dal.min = al.min = giorno(primo);
+
+const legenda = document.getElementById("legenda");
+for (const [k, c] of [...Object.entries(COLORI), ["Fuori lista", FUORI]])
+  legenda.insertAdjacentHTML("beforeend", `<div class="leg"><span class="pallino" style="background:${c}"></span>${k}</div>`);
+const nomi = document.getElementById("nomi");
+for (const n of DATI.nodi) nomi.insertAdjacentHTML("beforeend", `<option value="${n.id}">`);
+
+const tela = document.getElementById("tela"), ctx = tela.getContext("2d");
+let L = 0, H = 0, trasf = d3.zoomIdentity, scelto = null, sopra = null;
+let vista = {nodi: [], archi: [], post: []};
+const posizioni = new Map();
+const sim = d3.forceSimulation().alphaDecay(0.03)
+  .force("carica", d3.forceManyBody().strength(-40).distanceMax(400))
+  .force("collega", d3.forceLink().id(n => n.id).distance(40).strength(l => Math.min(1, 0.15 + l.w / 20)))
+  .force("x", d3.forceX().strength(0.04)).force("y", d3.forceY().strength(0.04))
+  .on("tick", disegna);
+
+function raggio(n) { return 2.5 + Math.sqrt(Math.max(n.follower || 1000, 1000)) / 160; }
+
+function calcola() {
+  const t0 = new Date(dal.value + "T00:00:00"), t1 = new Date(al.value + "T23:59:59");
+  const scelti = post.filter(p => p.d >= t0 && p.d <= t1);
+  const pesi = new Map();
+  for (const p of scelti) for (let x = 0; x < p.a.length; x++) for (let y = x + 1; y < p.a.length; y++) {
+    const k = coppia(p.a[x], p.a[y]);
+    pesi.set(k, (pesi.get(k) || 0) + 1);
+  }
+  const usati = new Set(), archi = [];
+  let nuove = 0;
+  for (const [k, w] of pesi) {
+    const [s, t] = k.split(" ");
+    usati.add(s); usati.add(t);
+    const nuova = nascita.get(k) >= t0;
+    nuove += nuova;
+    archi.push({source: s, target: t, w, nuova});
+  }
+  const lista = [...usati].map(id => {
+    const n = nodi.get(id) || {id};
+    const p = posizioni.get(id);
+    return Object.assign(n, p ? {x: p.x, y: p.y} : {});
+  });
+  vista = {nodi: lista, archi, post: scelti};
+  document.getElementById("nPost").textContent = scelti.length.toLocaleString("it-IT");
+  document.getElementById("nCoppie").textContent = archi.length.toLocaleString("it-IT");
+  document.getElementById("nAccount").textContent = lista.length.toLocaleString("it-IT");
+  document.getElementById("nNuove").textContent = nuove.toLocaleString("it-IT");
+  sim.nodes(lista); sim.force("collega").links(archi); sim.alpha(0.6).restart();
+  feed(); scheda();
+}
+
+function feed() {
+  const el = document.getElementById("feed");
+  const elenco = scelto ? vista.post.filter(p => p.a.includes(scelto.id)) : vista.post;
+  el.innerHTML = elenco.slice(0, 200).map(p => {
+    const altri = p.a.filter(a => a !== p.o);
+    const fuori = p.a.filter(a => !(nodi.get(a) || {}).monitorato);
+    return `<li><div class="quando">${p.d.toLocaleString("it-IT", {timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"})}</div>
+      <a href="https://www.instagram.com/p/${p.c}/" target="_blank" rel="noopener">@${p.o}</a> con ${altri.map(a => "@" + a).join(", ")}
+      ${fuori.length ? `<div class="fuori">fuori lista: ${fuori.join(", ")}</div>` : ""}
+      <div class="cap">${(p.x || "").replace(/</g, "&lt;")}</div></li>`;
+  }).join("") || "<li>Nessuna collaborazione nel periodo.</li>";
+}
+
+function scheda() {
+  const el = document.getElementById("scheda");
+  if (!scelto) { el.hidden = true; return; }
+  const partner = vista.archi.filter(l => l.source.id === scelto.id || l.target.id === scelto.id)
+    .map(l => ({id: l.source.id === scelto.id ? l.target.id : l.source.id, w: l.w})).sort((a, b) => b.w - a.w);
+  el.hidden = false;
+  el.innerHTML = `<h2>@${scelto.id}</h2><div class="mono">${scelto.categoria || "fuori lista"}${scelto.follower ? " · " + scelto.follower.toLocaleString("it-IT") + " follower" : ""}</div>
+    <table>${partner.map(p => `<tr><td>@${p.id}</td><td class="n">${p.w}</td></tr>`).join("")}</table>
+    <div class="bottoni"><button id="chiudi">Chiudi</button></div>`;
+  document.getElementById("chiudi").onclick = () => { scelto = null; feed(); scheda(); disegna(); };
+}
+
+function vicini(id) {
+  const s = new Set([id]);
+  for (const l of vista.archi) { if (l.source.id === id) s.add(l.target.id); if (l.target.id === id) s.add(l.source.id); }
+  return s;
+}
+
+function disegna() {
+  for (const n of vista.nodi) posizioni.set(n.id, {x: n.x, y: n.y});
+  ctx.save(); ctx.clearRect(0, 0, L, H);
+  ctx.translate(L / 2 + trasf.x, H / 2 + trasf.y); ctx.scale(trasf.k, trasf.k);
+  const fuoco = scelto ? vicini(scelto.id) : null;
+  for (const l of vista.archi) {
+    const acceso = !fuoco || (l.source.id === scelto.id || l.target.id === scelto.id);
+    ctx.globalAlpha = acceso ? 0.55 : 0.06;
+    ctx.strokeStyle = acceso && fuoco ? "#1A1F24" : "#7F8A90";
+    ctx.lineWidth = Math.min(1 + Math.log2(l.w) * 1.4, 9) / Math.sqrt(trasf.k);
+    ctx.beginPath(); ctx.moveTo(l.source.x, l.source.y); ctx.lineTo(l.target.x, l.target.y); ctx.stroke();
+  }
+  for (const n of vista.nodi) {
+    ctx.globalAlpha = !fuoco || fuoco.has(n.id) ? 1 : 0.15;
+    ctx.fillStyle = n.monitorato ? (COLORI[n.categoria] || COLORI.Altro) : FUORI;
+    ctx.beginPath(); ctx.arc(n.x, n.y, raggio(n), 0, 2 * Math.PI); ctx.fill();
+    if (n === scelto || n === sopra) { ctx.lineWidth = 2 / trasf.k; ctx.strokeStyle = "#1A1F24"; ctx.stroke(); }
+  }
+  ctx.globalAlpha = 1; ctx.fillStyle = "#1A1F24"; ctx.font = `${12 / trasf.k}px "Source Sans 3", sans-serif`;
+  for (const n of vista.nodi) {
+    const etichetta = fuoco ? fuoco.has(n.id) : raggio(n) * trasf.k > 9;
+    if (etichetta) ctx.fillText(n.id, n.x + raggio(n) + 2 / trasf.k, n.y + 4 / trasf.k);
+  }
+  ctx.restore();
+}
+
+function trova(ev) {
+  const [mx, my] = d3.pointer(ev, tela);
+  const x = (mx - L / 2 - trasf.x) / trasf.k, y = (my - H / 2 - trasf.y) / trasf.k;
+  let meglio = null, dist = 12 / trasf.k;
+  for (const n of vista.nodi) { const d = Math.hypot(n.x - x, n.y - y) - raggio(n); if (d < dist) { dist = d; meglio = n; } }
+  return meglio;
+}
+
+function misura() {
+  const r = tela.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  L = r.width; H = r.height; tela.width = L * dpr; tela.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); disegna();
+}
+window.addEventListener("resize", misura);
+d3.select(tela).call(d3.zoom().scaleExtent([0.2, 8]).on("zoom", e => { trasf = e.transform; disegna(); }));
+const sugg = document.getElementById("sugg");
+tela.addEventListener("mousemove", ev => {
+  const n = trova(ev);
+  if (n !== sopra) { sopra = n; disegna(); }
+  if (n) {
+    const grado = vista.archi.filter(l => l.source.id === n.id || l.target.id === n.id).reduce((s, l) => s + l.w, 0);
+    sugg.style.display = "block"; sugg.style.left = ev.offsetX + 12 + "px"; sugg.style.top = ev.offsetY + 12 + "px";
+    sugg.innerHTML = `<b>@${n.id}</b><br>${n.categoria || "fuori lista"}<br>${grado} collaborazioni nel periodo`;
+  } else sugg.style.display = "none";
+});
+tela.addEventListener("click", ev => { scelto = trova(ev); feed(); scheda(); disegna(); });
+document.getElementById("cerca").addEventListener("change", ev => {
+  const n = vista.nodi.find(m => m.id === ev.target.value.trim().toLowerCase().replace(/^@/, ""));
+  if (n) { scelto = n; feed(); scheda(); disegna(); }
+});
+for (const b of document.querySelectorAll("#rapidi button")) b.onclick = () => {
+  const g = +b.dataset.g;
+  al.value = giorno(new Date());
+  dal.value = g ? giorno(new Date(Date.now() - g * 864e5)) : giorno(primo);
+  document.querySelectorAll("#rapidi button").forEach(x => x.classList.toggle("attivo", x === b));
+  calcola();
+};
+dal.onchange = al.onchange = () => { document.querySelectorAll("#rapidi button").forEach(x => x.classList.remove("attivo")); calcola(); };
+misura(); calcola();
+</script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "instagram-comments-lab"
+version = "0.1.0"
+description = "Conservative, observable Instagram public-comment collection lab"
+requires-python = ">=3.11"
+dependencies = ["playwright>=1.49,<2", "python-dotenv>=1,<2"]
+
+[project.optional-dependencies]
+camoufox = ["camoufox>=0.4,<1"]
+
+[project.scripts]
+ig-comments = "ig_comments.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

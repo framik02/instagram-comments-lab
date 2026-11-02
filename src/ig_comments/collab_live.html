@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Giro in diretta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;700&family=IBM+Plex+Mono:wght@400;500&family=Source+Sans+3:wght@400;600;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<style>
+:root{
+  color-scheme: light;
+  --carta:#F4F6F5; --pannello:#FFFFFF; --inchiostro:#1A1F24; --tenue:#5E666E; --filo:#D5DAD8;
+  --attesa:#E3E7E5; --vuoto:#B9C2C7; --post:#6F8CA8; --collab:#1C8585; --parziale:#B8841C; --errore:#86468C;
+  --display:"Archivo Narrow","Arial Narrow",Arial,sans-serif;
+  --testo:"Source Sans 3","Segoe UI",Arial,sans-serif;
+  --mono:"IBM Plex Mono",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--carta);color:var(--inchiostro);font:15px/1.45 var(--testo);margin:0}
+.pagina{display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:auto auto minmax(520px,1fr);gap:14px 16px;min-height:100%;padding:14px 16px}
+header{grid-column:1/-1}
+h1{font:700 22px/1.1 var(--display);letter-spacing:.04em;text-transform:uppercase;margin:0 0 10px}
+h2{font:700 14px/1.2 var(--display);letter-spacing:.06em;text-transform:uppercase;margin:0 0 8px}
+.barra{height:16px;background:var(--attesa);border-radius:8px;overflow:hidden}
+.barra div{height:100%;background:var(--inchiostro);width:0;transition:width .8s ease}
+.numeri{display:flex;flex-wrap:wrap;gap:6px 26px;margin-top:8px;align-items:baseline}
+.grande{font:700 30px/1 var(--display)}
+.mono{font:12px/1.4 var(--mono);color:var(--tenue)}
+.blocco{background:var(--pannello);border:1px solid var(--filo);border-radius:6px;padding:12px;min-width:0}
+.mosaico{grid-column:1/-1}
+#celle{display:grid;grid-template-columns:repeat(auto-fill,minmax(11px,1fr));gap:2px}
+#celle i{display:block;aspect-ratio:1;border-radius:2px;background:var(--attesa);cursor:pointer}
+#celle i.ok{background:var(--vuoto)} #celle i.post{background:var(--post)} #celle i.collab{background:var(--collab)}
+#celle i.parziale{background:var(--parziale)} #celle i.errore{background:var(--errore)}
+#celle i.ultimo{outline:2px solid var(--inchiostro);outline-offset:1px}
+.leg{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px;font-size:13px}
+.leg span{display:inline-flex;align-items:center;gap:6px}
+.leg b{width:11px;height:11px;border-radius:2px;display:inline-block}
+.leg b.tondo{border-radius:50%}
+.grafo{display:flex;flex-direction:column;padding:0;overflow:hidden;min-height:520px}
+.comandi{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:12px 12px 8px;border-bottom:1px solid var(--filo)}
+.comandi h2{margin:0 8px 0 0}
+.gruppo{display:inline-flex;border:1px solid var(--filo);border-radius:4px;overflow:hidden}
+.gruppo button{border:0;border-left:1px solid var(--filo);border-radius:0}
+.gruppo button:first-child{border-left:0}
+button{font:13px var(--testo);padding:4px 10px;border:1px solid var(--filo);border-radius:4px;background:#fff;color:var(--inchiostro);cursor:pointer}
+button.attivo{background:var(--inchiostro);color:#fff}
+input[type=search]{font:14px var(--testo);padding:4px 7px;border:1px solid var(--filo);border-radius:4px;background:#fff;color:var(--inchiostro);width:180px}
+.area{position:relative;flex:1;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+canvas.su{cursor:pointer}
+.legenda{position:absolute;left:12px;bottom:10px;background:rgba(255,255,255,.92);border:1px solid var(--filo);border-radius:4px;padding:6px 10px;pointer-events:none}
+.legenda .leg{margin:0}
+.vuoto{position:absolute;inset:0;display:none;align-items:center;justify-content:center;color:var(--tenue);font-size:14px;pointer-events:none}
+.sugg{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--filo);border-radius:4px;padding:6px 8px;font-size:13px;display:none;max-width:260px;z-index:2;box-shadow:0 2px 8px rgba(26,31,36,.08)}
+.lato{display:flex;flex-direction:column;gap:14px;min-height:0;overflow-y:auto}
+ol{list-style:none;margin:0;padding:0}
+li{padding:7px 0;border-top:1px solid var(--filo);font-size:14px}
+li:first-child{border-top:0}
+a{color:var(--inchiostro)}
+.cap{color:var(--tenue);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+td{padding:3px 0;border-top:1px solid var(--filo)}
+td.n{text-align:right;font-family:var(--mono)}
+td a{cursor:pointer;text-decoration:underline}
+#log{font:12px/1.5 var(--mono);color:var(--inchiostro);background:#FAFBFA;border:1px solid var(--filo);border-radius:4px;padding:8px;margin:0;height:260px;overflow:auto;white-space:pre-wrap;word-break:break-word}
+#log .err{color:var(--errore);font-weight:500} #log .col{color:var(--collab);font-weight:500} #log .par{color:var(--parziale)}
+#avviso{color:var(--errore);font-size:13px}
+@media (max-width:900px){
+  .pagina{grid-template-columns:1fr}
+  .grafo{height:70vh}
+}
+</style>
+</head>
+<body>
+<div class="pagina">
+  <header>
+    <h1>Giro in diretta</h1>
+    <div class="barra"><div id="riempi"></div></div>
+    <div class="numeri">
+      <div><span class="grande" id="fatti">0</span> <span class="mono" id="su"></span></div>
+      <div><span class="grande" id="ncollab">0</span> <span class="mono">post in collaborazione trovati oggi</span></div>
+      <div class="mono" id="ritmo"></div>
+      <div class="mono" id="fine"></div>
+      <div id="avviso"></div>
+    </div>
+  </header>
+  <div class="blocco mosaico">
+    <h2>Tutti gli account</h2>
+    <div id="celle"></div>
+    <div class="leg">
+      <span><b style="background:var(--attesa)"></b>in attesa</span>
+      <span><b style="background:var(--vuoto)"></b>nessun post nelle 24 ore</span>
+      <span><b style="background:var(--post)"></b>post senza collaborazioni</span>
+      <span><b style="background:var(--collab)"></b>almeno una collaborazione</span>
+      <span><b style="background:var(--parziale)"></b>parziale</span>
+      <span><b style="background:var(--errore)"></b>errore</span>
+    </div>
+  </div>
+  <div class="blocco grafo">
+    <div class="comandi">
+      <h2>Grafo delle collaborazioni</h2>
+      <div class="gruppo" id="periodo">
+        <button data-g="1" class="attivo">24 ore</button><button data-g="7">7 giorni</button>
+        <button data-g="30">30 giorni</button><button data-g="0">Tutto</button>
+      </div>
+      <input type="search" id="cerca" placeholder="cerca un account" list="nomi">
+      <datalist id="nomi"></datalist>
+      <button id="adatta">Adatta</button>
+      <span class="mono" id="contagrafo"></span>
+    </div>
+    <div class="area" id="area">
+      <canvas id="tela"></canvas>
+      <div class="vuoto" id="vuoto">Nessuna collaborazione nel periodo, per ora.</div>
+      <div class="legenda"><div class="leg" id="legenda"></div></div>
+      <div class="sugg" id="sugg"></div>
+    </div>
+  </div>
+  <div class="lato">
+    <div class="blocco" id="scheda" hidden></div>
+    <div class="blocco"><h2>Registro del giro</h2><pre id="log"></pre><div class="mono" id="logfile"></div></div>
+    <div class="blocco"><h2>Ultime collaborazioni</h2><ol id="feed"></ol></div>
+  </div>
+</div>
+<script>
+const COLORI = {"Politico":"#2F6BB3","Partito Politico":"#7FA6D9","Giornalista":"#B8841C","Media tradizionali":"#86468C",
+  "New Media":"#1C8585","Content Creator":"#C2577A","Altro":"#8A949C"};
+const FUORI = "#B5BDC1";
+const ora = s => new Date(s).toLocaleTimeString("it-IT", {timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit"});
+const quando = s => new Date(s).toLocaleString("it-IT", {timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"});
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const colore = id => { const c = categorie.get(id); return c === undefined ? FUORI : (COLORI[c] || COLORI.Altro); };
+let celle = null, categorie = new Map(), giorni = 1, postGrafo = [];
+
+document.getElementById("legenda").innerHTML = [...Object.entries(COLORI), ["Fuori lista", FUORI]]
+  .map(([k, c]) => `<span><b class="tondo" style="background:${c}"></b>${k}</span>`).join("");
+
+// ---------- grafo ----------
+const area = document.getElementById("area"), tela = document.getElementById("tela"), ctx = tela.getContext("2d");
+const sugg = document.getElementById("sugg");
+let L = 0, H = 0, dpr = 1, trasf = d3.zoomIdentity, scelto = null, sopra = null, toccato = false;
+let nodi = new Map(), archi = new Map(), firma = "";
+const sim = d3.forceSimulation().alphaDecay(0.025).velocityDecay(0.35)
+  .force("carica", d3.forceManyBody().strength(n => -40 - n.r * 8).distanceMax(500))
+  .force("collega", d3.forceLink().id(n => n.id).distance(l => 30 + (l.source.r || 5) + (l.target.r || 5)).strength(0.4))
+  .force("urto", d3.forceCollide().radius(n => n.r + 3).iterations(2))
+  .force("x", d3.forceX().strength(0.035)).force("y", d3.forceY().strength(0.035))
+  .on("tick", () => { disegna(); if (!toccato && sim.alpha() < 0.12) adatta(false); });
+
+function costruisci(post) {
+  const nuovaFirma = post.map(p => p.c).join();
+  if (nuovaFirma === firma) return;
+  firma = nuovaFirma;
+  const vecchi = nodi, ora_ = Date.now();
+  const n2 = new Map(), a2 = new Map();
+  for (const p of post) {
+    for (const a of p.a) if (!n2.has(a)) {
+      const v = vecchi.get(a);
+      n2.set(a, v ? Object.assign(v, {grado: 0}) : {id: a, grado: 0, nato: ora_});
+    }
+    for (let i = 0; i < p.a.length; i++) for (let j = i + 1; j < p.a.length; j++) {
+      const [s, t] = p.a[i] < p.a[j] ? [p.a[i], p.a[j]] : [p.a[j], p.a[i]];
+      const k = s + " " + t;
+      const vecchio = archi.get(k);
+      a2.set(k, a2.get(k) || {source: s, target: t, w: 0, nato: vecchio ? vecchio.nato : ora_});
+      a2.get(k).w++;
+    }
+  }
+  for (const l of a2.values()) { n2.get(l.source).grado += l.w; n2.get(l.target).grado += l.w; }
+  for (const n of n2.values()) {
+    n.r = Math.min(4 + 2.6 * Math.sqrt(n.grado), 24);
+    if (n.x === undefined) {
+      // Un nodo nuovo nasce accanto a un partner gia' piazzato, cosi' il disegno non salta.
+      const vicino = [...a2.values()].map(l => l.source === n.id ? n2.get(l.target) : l.target === n.id ? n2.get(l.source) : null)
+        .find(m => m && m.x !== undefined);
+      n.x = vicino ? vicino.x + (Math.random() - .5) * 30 : (Math.random() - .5) * 200;
+      n.y = vicino ? vicino.y + (Math.random() - .5) * 30 : (Math.random() - .5) * 200;
+    }
+  }
+  nodi = n2; archi = a2;
+  if (scelto && !nodi.has(scelto.id)) scelto = null;
+  sim.nodes([...nodi.values()]);
+  sim.force("collega").links([...archi.values()]);
+  sim.alpha(vecchi.size ? 0.4 : 1).restart();
+  document.getElementById("nomi").innerHTML = [...nodi.keys()].sort().map(n => `<option value="${esc(n)}">`).join("");
+  document.getElementById("contagrafo").textContent = `${post.length} post · ${nodi.size} account · ${archi.size} coppie`;
+  document.getElementById("vuoto").style.display = nodi.size ? "none" : "flex";
+}
+
+const idDi = x => typeof x === "object" ? x.id : x;
+function partner(id) {
+  const out = [];
+  for (const l of archi.values()) {
+    if (idDi(l.source) === id) out.push({id: idDi(l.target), w: l.w});
+    else if (idDi(l.target) === id) out.push({id: idDi(l.source), w: l.w});
+  }
+  return out.sort((a, b) => b.w - a.w || a.id.localeCompare(b.id));
+}
+
+function alfa(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+function disegna() {
+  const adesso = Date.now();
+  const fuoco = scelto ? new Set([scelto.id, ...partner(scelto.id).map(p => p.id)]) : null;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, L, H);
+  ctx.translate(L / 2 + trasf.x, H / 2 + trasf.y);
+  ctx.scale(trasf.k, trasf.k);
+  ctx.lineCap = "round";
+  // Archi: curvi, del colore del nodo di partenza; i piu' pesati sopra.
+  const lista = [...archi.values()].filter(l => typeof l.source === "object").sort((a, b) => a.w - b.w);
+  for (const l of lista) {
+    const s = l.source, t = l.target;
+    const acceso = !fuoco || s.id === scelto.id || t.id === scelto.id;
+    const fresco = adesso - l.nato < 60000;
+    const dx = t.x - s.x, dy = t.y - s.y;
+    const cx = (s.x + t.x) / 2 - dy * 0.12, cy = (s.y + t.y) / 2 + dx * 0.12;
+    ctx.strokeStyle = fuoco ? (acceso ? alfa("#1A1F24", 0.7) : alfa("#7F8A90", 0.05))
+                            : (fresco ? alfa("#1C8585", 0.9) : alfa(colore(s.id), 0.38));
+    ctx.lineWidth = Math.min(0.8 + Math.log2(1 + l.w) * 1.6, 9) / Math.sqrt(trasf.k);
+    ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.quadraticCurveTo(cx, cy, t.x, t.y); ctx.stroke();
+  }
+  // Nodi: bordo bianco, anello scuro su selezione e passaggio del mouse.
+  for (const n of nodi.values()) {
+    const spento = fuoco && !fuoco.has(n.id);
+    ctx.globalAlpha = spento ? 0.18 : 1;
+    ctx.beginPath(); ctx.arc(n.x, n.y, n.r, 0, 2 * Math.PI);
+    ctx.fillStyle = colore(n.id); ctx.fill();
+    ctx.lineWidth = 1.5 / trasf.k; ctx.strokeStyle = "#fff"; ctx.stroke();
+    if (adesso - n.nato < 60000 && !spento) {
+      ctx.beginPath(); ctx.arc(n.x, n.y, n.r + 4 / trasf.k, 0, 2 * Math.PI);
+      ctx.lineWidth = 2 / trasf.k; ctx.strokeStyle = alfa("#1C8585", 0.8); ctx.stroke();
+    }
+    if (n === scelto || n === sopra) {
+      ctx.beginPath(); ctx.arc(n.x, n.y, n.r + 2.5 / trasf.k, 0, 2 * Math.PI);
+      ctx.lineWidth = 2.5 / trasf.k; ctx.strokeStyle = "#1A1F24"; ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+  // Etichette con alone bianco: i nodi principali sempre, gli altri man mano che si zooma.
+  const ordinati = [...nodi.values()].sort((a, b) => b.grado - a.grado);
+  const quanti = Math.round(12 * trasf.k * trasf.k);
+  ctx.textBaseline = "middle"; ctx.lineJoin = "round";
+  ordinati.forEach((n, i) => {
+    const mostra = fuoco ? fuoco.has(n.id) : (i < quanti || n === sopra || adesso - n.nato < 60000);
+    if (!mostra) return;
+    const grande = n === scelto || i < 5;
+    ctx.font = `${grande ? 700 : 600} ${(grande ? 13 : 11.5) / trasf.k}px "Source Sans 3", sans-serif`;
+    const x = n.x + n.r + 4 / trasf.k;
+    ctx.lineWidth = 3.5 / trasf.k; ctx.strokeStyle = "rgba(255,255,255,.92)"; ctx.strokeText(n.id, x, n.y);
+    ctx.fillStyle = "#1A1F24"; ctx.fillText(n.id, x, n.y);
+  });
+}
+
+function misura() {
+  const r = area.getBoundingClientRect();
+  dpr = window.devicePixelRatio || 1;
+  L = r.width; H = r.height;
+  tela.width = Math.round(L * dpr); tela.height = Math.round(H * dpr);
+  disegna();
+}
+// La tela segue il riquadro: se cambia la pagina intorno, si ridisegna a piena risoluzione.
+new ResizeObserver(misura).observe(area);
+
+function inGrafo(px, py) { return [(px - L / 2 - trasf.x) / trasf.k, (py - H / 2 - trasf.y) / trasf.k]; }
+function trova(px, py) {
+  const [x, y] = inGrafo(px, py);
+  let meglio = null, dist = Infinity;
+  for (const n of nodi.values()) {
+    const d = Math.hypot(n.x - x, n.y - y);
+    if (d <= n.r + 7 / trasf.k && d < dist) { dist = d; meglio = n; }
+  }
+  return meglio;
+}
+
+function adatta(animato = true) {
+  if (!nodi.size || !L) return;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const n of nodi.values()) { x0 = Math.min(x0, n.x - n.r); y0 = Math.min(y0, n.y - n.r); x1 = Math.max(x1, n.x + n.r); y1 = Math.max(y1, n.y + n.r); }
+  const k = Math.max(0.2, Math.min(3, 0.9 / Math.max((x1 - x0) / L, (y1 - y0) / H)));
+  const t = d3.zoomIdentity.translate(-(x0 + x1) / 2 * k, -(y0 + y1) / 2 * k).scale(k);
+  if (animato) sel.transition().duration(500).call(zoom.transform, t); else sel.call(zoom.transform, t);
+}
+
+function scegli(n) { scelto = n || null; disegna(); scheda(); }
+function scheda() {
+  const el = document.getElementById("scheda");
+  if (!scelto) { el.hidden = true; return; }
+  const p = partner(scelto.id);
+  const suoi = postGrafo.filter(x => x.a.includes(scelto.id));
+  const cat = categorie.get(scelto.id);
+  el.hidden = false;
+  el.innerHTML = `<h2><a href="https://www.instagram.com/${esc(scelto.id)}/" target="_blank" rel="noopener">@${esc(scelto.id)}</a></h2>
+    <div class="mono">${cat === undefined ? "fuori lista" : esc(cat)} · ${suoi.length} post in collaborazione nel periodo</div>
+    <table>${p.map(x => `<tr><td><a data-n="${esc(x.id)}">@${esc(x.id)}</a></td><td class="n">${x.w}</td></tr>`).join("")}</table>
+    <ol style="margin-top:8px">${suoi.slice(0, 30).map(x => `<li><span class="mono">${quando(x.t)}</span> <a href="https://www.instagram.com/p/${x.c}/" target="_blank" rel="noopener">post</a> di @${esc(x.o)}<div class="cap">${esc(x.x)}</div></li>`).join("")}</ol>
+    <div style="margin-top:8px"><button id="chiudi">Chiudi</button></div>`;
+  el.querySelectorAll("a[data-n]").forEach(a => a.onclick = () => scegli(nodi.get(a.dataset.n)));
+  document.getElementById("chiudi").onclick = () => scegli(null);
+}
+
+// Trascinare un nodo lo sposta; trascinare lo sfondo sposta la vista.
+const zoom = d3.zoom().scaleExtent([0.15, 8])
+  .filter(ev => ev.type === "wheel" || ev.type === "dblclick" || !trova(...d3.pointer(ev, tela)))
+  .on("zoom", e => { trasf = e.transform; if (e.sourceEvent) toccato = true; disegna(); });
+const sel = d3.select(tela).call(zoom).on("dblclick.zoom", null);
+sel.call(d3.drag()
+  .container(tela)
+  .filter(ev => !!trova(...d3.pointer(ev, tela)))
+  .subject(ev => trova(ev.x, ev.y))
+  .on("start", ev => { toccato = true; if (!ev.active) sim.alphaTarget(0.15).restart(); ev.subject.fx = ev.subject.x; ev.subject.fy = ev.subject.y; })
+  .on("drag", ev => { const [x, y] = inGrafo(ev.x, ev.y); ev.subject.fx = x; ev.subject.fy = y; })
+  .on("end", ev => { if (!ev.active) sim.alphaTarget(0); ev.subject.fx = null; ev.subject.fy = null; }));
+tela.addEventListener("mousemove", ev => {
+  const n = trova(ev.offsetX, ev.offsetY);
+  tela.classList.toggle("su", !!n);
+  if (n !== sopra) { sopra = n; disegna(); }
+  if (n) {
+    const p = partner(n.id), cat = categorie.get(n.id);
+    sugg.style.display = "block";
+    sugg.style.left = Math.min(ev.offsetX + 14, L - 270) + "px"; sugg.style.top = ev.offsetY + 14 + "px";
+    sugg.innerHTML = `<b>@${esc(n.id)}</b><br>${cat === undefined ? "fuori lista" : esc(cat)}<br>${n.grado} collaborazioni con ${p.length} account`;
+  } else sugg.style.display = "none";
+});
+tela.addEventListener("mouseleave", () => { sugg.style.display = "none"; sopra = null; disegna(); });
+tela.addEventListener("click", ev => scegli(trova(ev.offsetX, ev.offsetY)));
+document.getElementById("cerca").addEventListener("change", ev => {
+  const n = nodi.get(ev.target.value.trim().toLowerCase().replace(/^@/, ""));
+  if (!n) return;
+  toccato = true; scegli(n);
+  sel.transition().duration(600).call(zoom.transform, d3.zoomIdentity.translate(-n.x * 2, -n.y * 2).scale(2));
+});
+document.getElementById("adatta").onclick = () => { toccato = true; adatta(true); };
+for (const b of document.querySelectorAll("#periodo button")) b.onclick = () => {
+  giorni = +b.dataset.g; toccato = false; firma = "";
+  document.querySelectorAll("#periodo button").forEach(x => x.classList.toggle("attivo", x === b));
+  aggiornaGrafo();
+};
+setInterval(() => { if (sim.alpha() < 0.01) disegna(); }, 3000);
+
+async function aggiornaGrafo() {
+  try {
+    const d = await (await fetch(`/grafo?giorni=${giorni}`, {cache: "no-store"})).json();
+    postGrafo = d.post;
+    costruisci(d.post);
+    if (scelto) scheda();
+  } catch (e) {}
+}
+
+// ---------- avanzamento ----------
+function classe(a) {
+  if (a.s === "attesa") return "";
+  if (a.s === "errore") return "errore";
+  if (a.s === "parziale") return "parziale";
+  if (a.k > 0) return "collab";
+  return a.n > 0 ? "post" : "ok";
+}
+
+async function aggiorna() {
+  let d;
+  try {
+    const r = await fetch("/stato", {cache: "no-store"});
+    d = await r.json();
+    if (d.errore) throw new Error(d.errore);
+    document.getElementById("avviso").textContent = "";
+  } catch (e) {
+    document.getElementById("avviso").textContent = "Lettura non riuscita, riprovo: " + e.message;
+    return;
+  }
+  const quota = d.fatti / d.totale;
+  document.getElementById("riempi").style.width = (quota * 100).toFixed(1) + "%";
+  document.getElementById("fatti").textContent = d.fatti.toLocaleString("it-IT");
+  document.getElementById("su").textContent = `su ${d.totale.toLocaleString("it-IT")} account · ${(quota * 100).toFixed(1).replace(".", ",")}%`;
+  document.getElementById("ncollab").textContent = d.post.length.toLocaleString("it-IT");
+  document.getElementById("ritmo").textContent = d.ritmo ? `un profilo ogni ${Math.round(d.ritmo)} s` : "";
+  document.getElementById("fine").textContent = d.fine_stimata && d.fatti < d.totale ? `fine stimata alle ${ora(d.fine_stimata)}` : (d.fatti >= d.totale ? "giro completo" : "");
+
+  if (!celle) {
+    const box = document.getElementById("celle");
+    box.innerHTML = d.account.map(a => `<i data-u="${esc(a.u)}"></i>`).join("");
+    celle = [...box.children];
+    for (const a of d.account) categorie.set(a.u, a.c);
+    box.addEventListener("click", ev => {
+      const u = ev.target.dataset && ev.target.dataset.u;
+      if (u && nodi.has(u)) { toccato = true; scegli(nodi.get(u)); }
+      else if (u) window.open(`https://www.instagram.com/${u}/`, "_blank", "noopener");
+    });
+  }
+  const ultimo = d.ultimi[0] && d.ultimi[0].u;
+  d.account.forEach((a, i) => {
+    celle[i].className = classe(a) + (a.u === ultimo ? " ultimo" : "");
+    celle[i].title = `@${a.u} · ${a.s}${a.m ? " (" + a.m + ")" : ""}${a.n !== undefined ? " · " + a.n + " post" : ""}${a.k ? " · " + a.k + " in collaborazione" : ""}`;
+  });
+
+  document.getElementById("feed").innerHTML = d.post.slice(0, 40).map(p => {
+    const altri = p.a.filter(x => x !== p.o);
+    return `<li><span class="mono">pubblicato ${quando(p.t)}</span><br>
+      <a href="https://www.instagram.com/p/${p.c}/" target="_blank" rel="noopener">@${esc(p.o)}</a> con ${altri.map(x => "@" + esc(x)).join(", ")}
+      <div class="cap">${esc(p.x)}</div></li>`;
+  }).join("") || "<li>Ancora nessuna.</li>";
+}
+
+async function aggiornaLog() {
+  try {
+    const d = await (await fetch("/registro", {cache: "no-store"})).json();
+    const el = document.getElementById("log");
+    const infondo = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
+    el.innerHTML = d.righe.map(r => {
+      const c = /errore|caduto|Troppi|Fermo/.test(r) ? "err" : (/ [1-9]\d* in collaborazione/.test(r) ? "col" : (/parziale/.test(r) ? "par" : ""));
+      return c ? `<span class="${c}">${esc(r)}</span>` : esc(r);
+    }).join("\n");
+    if (infondo) el.scrollTop = el.scrollHeight;
+    document.getElementById("logfile").textContent = d.file ? "data/collab/" + d.file : "nessun registro";
+  } catch (e) {}
+}
+
+aggiorna().then(aggiornaGrafo); aggiornaLog();
+setInterval(aggiorna, 10000); setInterval(aggiornaGrafo, 10000); setInterval(aggiornaLog, 5000);
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+.venv*/
+__pycache__/
+*.egg-info/
+.env
+data/
+profiles/
+reports/
+*.sqlite*
+*.log
+.pytest_cache/
