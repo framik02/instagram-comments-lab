@@ -73,6 +73,20 @@ def inventory(handle, profile, path, start, end, pace=10, max_rounds=120, patien
                     report['followers'] = count
                 if isinstance(node.get('category_name'), str):
                     report['category'] = node['category_name']
+                # biografia e contatti pubblici: servono a verificare ruolo, citta' e paese
+                for k_in, k_out in (('biography', 'bio'), ('full_name', 'full_name'), ('external_url', 'external_url'),
+                                    ('public_email', 'email'), ('business_email', 'email'), ('city_name', 'city'),
+                                    ('is_verified', 'verified'), ('is_business_account', 'business'),
+                                    ('media_count', 'media_count'), ('following_count', 'following')):
+                    v = node.get(k_in)
+                    if v not in (None, '') and k_out not in report:
+                        report[k_out] = v
+                if 'bio_links' not in report and isinstance(node.get('bio_links'), list):
+                    report['bio_links'] = [b.get('url') for b in node['bio_links'] if isinstance(b, dict) and b.get('url')]
+                if 'media_count' not in report and isinstance(node.get('edge_owner_to_timeline_media'), dict):
+                    c = node['edge_owner_to_timeline_media'].get('count')
+                    if isinstance(c, int):
+                        report['media_count'] = c
         for candidate in candidates:
             found, visible = extract_posts(candidate, handle)
             if visible is False:
